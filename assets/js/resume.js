@@ -14,11 +14,14 @@
   var historyList = document.getElementById('historyList');
   var copyManager = document.getElementById('copyManager');
   var sigInput = document.getElementById('sigInput');
+  var btnLock = document.getElementById('btnLock');
 
   var MAIN_KEY = 'jeffin.resume.main';
   var COPY_PREFIX = 'jeffin.resume.copy:';
   var COPY_CURRENT = 'jeffin.resume.copy.current';
   var COPY_VER_PREFIX = 'jeffin.resume.copy.versions:';
+  var SESSION_KEY = 'jeffin.resume.session';
+  var SESSION_TTL = 24 * 60 * 60 * 1000; // 24 hours
   var MAX_VERSIONS = 25;
 
   function copyKey(name) { return COPY_PREFIX + name; }
@@ -80,6 +83,37 @@
     list.unshift({ ts: Date.now(), note: note || 'Manual save', html: copy.html });
     if (list.length > MAX_VERSIONS) list = list.slice(0, MAX_VERSIONS);
     setCopyVersions(name, list);
+  }
+
+  /* ---------- session ---------- */
+
+  function loadSession() {
+    try {
+      var raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var session = JSON.parse(raw);
+      if (!session || !session.html || !session.ts) return null;
+      if (Date.now() - session.ts > SESSION_TTL) {
+        clearSession();
+        return null;
+      }
+      return session;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSession(html) {
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ html: html, ts: Date.now() }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clearSession() {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
   }
 
   /* ---------- copy manager ---------- */
@@ -563,6 +597,17 @@
   document.getElementById('btnCopyToMain').addEventListener('click', function () {
     switchCopy(null);
   });
+  btnLock.addEventListener('click', function () {
+    if (!window.confirm('End this resume session? You will need the passphrase again to re-enter.')) return;
+    clearSession();
+    render(originalHtml);
+    gate.style.display = 'block';
+    wrap.style.display = 'none';
+    toolbar.classList.remove('open');
+    historyPanel.classList.remove('open');
+    copyManager.classList.remove('open');
+    setStatus('Session ended');
+  });
   sigInput.addEventListener('change', function () {
     if (this.files && this.files[0]) addSignature(this.files[0]);
     this.value = '';
@@ -608,6 +653,10 @@
       passphrase = entered;
       originalHtml = await decrypt(payload, passphrase);
 
+      // Persist decrypted resume in this session so returning to /resume
+      // doesn't require re-entering the passphrase.
+      saveSession(originalHtml);
+
       // Seed the main template store on first unlock.
       if (!getMain()) setMain(originalHtml);
 
@@ -639,6 +688,27 @@
   });
 
   window.printResume = printResume;
+
+  /* ---------- init ---------- */
+
+  var session = loadSession();
+  if (session) {
+    originalHtml = session.html;
+    render(originalHtml);
+    gate.style.display = 'none';
+    wrap.style.display = 'block';
+    toolbar.classList.add('open');
+    if (!getMain()) setMain(originalHtml);
+    if (!getVersions().length) {
+      setVersions([{ ts: Date.now(), note: 'Original (decrypted)', html: originalHtml }]);
+    }
+    renderHistory();
+    setStatus('Session restored');
+  } else {
+    gate.style.display = 'block';
+    wrap.style.display = 'none';
+    input.focus();
+  }
 
   input.focus();
 })();
