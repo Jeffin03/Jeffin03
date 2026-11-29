@@ -89,6 +89,87 @@
   .copy-actions button.danger:hover{ background:#ff7b7b; color:#fff; }
   .copy-form{ margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .copy-form input{ padding:7px 10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:13px; flex:1 1 140px; min-width:110px; }
+
+  /* ---------- studio views ---------- */
+  #app{ display:flex; flex-direction:column; min-height:calc(100vh - 60px); }
+  .view{ display:none; }
+  .view.active{ display:flex; flex-direction:column; }
+  .view.hidden{ display:none; }
+
+  /* gate view */
+  #view-gate{ flex-direction:column; align-items:center; justify-content:center; }
+
+  /* dashboard view */
+  .studio-header{
+    display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding:16px 24px; background:var(--card); border-bottom:1px solid var(--line);
+  }
+  .studio-header h1{ font-size:20px; margin:0; }
+  .studio-actions{ display:flex; gap:8px; }
+  .dashboard-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+    gap:16px; padding:24px;
+  }
+  .copy-card{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:16px; display:flex; flex-direction:column; gap:10px;
+  }
+  .copy-card h3{ margin:0; font-size:16px; }
+  .copy-card p{ font-size:13px; color:var(--muted); margin:0; }
+  .copy-card .copy-meta{ font-size:11px; color:var(--muted); margin-top:4px; }
+  .copy-card .copy-actions{ display:flex; gap:8px; margin-top:8px; }
+  .copy-card .copy-actions button{ flex:1; padding:8px 10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:12px; cursor:pointer; }
+  .copy-card .copy-actions button:hover{ border-color:var(--blue); }
+  .copy-card .copy-actions button.primary{ background:var(--navy); color:#fff; border-color:var(--blue); }
+  .copy-card .copy-actions button.primary:hover{ background:var(--navy-2); }
+  .copy-card .copy-actions button.danger{ color:#ff7b7b; border-color:#ff7b7b; }
+  .copy-card .copy-actions button.danger:hover{ background:#ff7b7b; color:#fff; }
+  .dashboard-empty{ grid-column:1/-1; text-align:center; padding:48px 24px; color:var(--muted); }
+
+  /* editor view */
+  .editor-header{
+    display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding:12px 24px; background:var(--card); border-bottom:1px solid var(--line);
+  }
+  .editor-header #editorTitle{ font-size:16px; font-weight:600; }
+  .editor-right{ display:flex; gap:8px; }
+  .editor-split{ display:flex; flex:1; overflow:hidden; }
+  .section-nav{
+    width:260px; max-width:35vw; background:var(--card); border-right:1px solid var(--line);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  .section-nav h3{ margin:0; font-size:14px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .section-nav input{ width:100%; padding:8px 12px; font-size:12px; border:none; border-bottom:1px solid var(--line); background:transparent; color:var(--ink); }
+  .section-list{ flex:1; overflow:auto; list-style:none; margin:0; padding:0; }
+  .section-list li{ padding:10px 16px; border-bottom:1px solid var(--line); font-size:13px; cursor:pointer; }
+  .section-list li:hover{ background:var(--bg-2); }
+  .section-list li.active{ background:var(--navy); color:#fff; }
+  .preview-pane{ flex:1; overflow:auto; padding:24px; background:#f5f7fa; }
+  .preview-pane #resumeFrame{ width:100%; border:none; background:#fff; border-radius:10px; box-shadow:0 6px 30px rgba(0,0,0,.4); }
+
+  /* assets view */
+  .assets-grid{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+    gap:24px; padding:24px; max-width:800px; margin:0 auto;
+  }
+  .asset-card{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:16px; display:flex; flex-direction:column; gap:12px;
+  }
+  .asset-card h3{ margin:0; font-size:16px; }
+  .asset-preview{ width:100%; height:160px; border:1px solid var(--line); border-radius:8px;
+    background:var(--bg); display:flex; align-items:center; justify-content:center;
+    color:var(--muted); font-size:12px; overflow:hidden; position:relative; }
+  .asset-preview img{ width:100%; height:100%; object-fit:cover; display:none; }
+  .asset-preview.has-img img{ display:block; }
+  .asset-preview.empty{ display:flex; }
+  .asset-preview.has-img .empty{ display:none; }
+  .asset-card input{ width:100%; padding:8px; font-size:12px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  .asset-card .asset-actions{ display:flex; gap:8px; margin-top:8px; }
+  .asset-card .asset-actions button{ flex:1; padding:8px 10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:12px; cursor:pointer; }
+  .asset-card .asset-actions button:hover{ border-color:var(--blue); }
+  .asset-card .asset-actions button.primary{ background:var(--navy); color:#fff; border-color:var(--blue); }
+  .asset-card .asset-actions button.primary:hover{ background:var(--navy-2); }
   .hist-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:8px; }
   .hist-head b{ font-size:13.5px; }
   .hist-head span{ font-size:11px; color:var(--muted); }
@@ -117,64 +198,135 @@
 </nav>
 
 <main>
-  <div class="gate" id="gate">
-    <div class="gate-card">
-      <div class="gate-lock">&#128274;</div>
-      <h1>Restricted Area</h1>
-      <p>This page is encrypted. Enter the passphrase to view and edit the resume.</p>
-      <form class="gate-form" id="gateForm">
-        <input type="password" id="passphrase" placeholder="Passphrase" autocomplete="off" required>
-        <div class="gate-error" id="gateError">Incorrect passphrase. Try again.</div>
-        <button type="submit">Unlock</button>
-      </form>
-      <div class="gate-hint">Only the passphrase holder can access this. <a href="index.html">Back to portfolio</a></div>
-    </div>
-  </div>
+  <div id="app">
 
-  <div class="resume-wrap" id="resumeWrap">
-    <div class="resume-toolbar" id="resumeToolbar">
-      <div class="tb-left">
-        <button id="btnSave" class="primary" type="button">Save version</button>
-        <button id="btnHistory" type="button">History</button>
-        <button id="btnSig" type="button">Upload signature</button>
-        <button id="btnExport" type="button">Export HTML</button>
-        <button id="btnRevert" type="button">Revert to original</button>
-        <button id="btnCopies" type="button">Copies</button>
-        <button id="btnLock" type="button">Lock session</button>
-      </div>
-      <div class="tb-right">
-        <span class="tb-status" id="resumeStatus">Ready</span>
-        <button id="btnPrint" type="button">Print / Save as PDF</button>
-      </div>
-
-      <input type="file" id="sigInput" accept="image/*" hidden>
-
-      <div class="history-panel" id="historyPanel">
-        <div class="hist-head">
-          <b>Version history</b>
-          <span>saved in this browser</span>
-        </div>
-        <div class="hist-list" id="historyList"></div>
-      </div>
-
-      <div class="copy-manager" id="copyManager">
-        <div class="copy-head">
-          <b>Resume copies</b>
-          <span id="copyCount">0 saved</span>
-        </div>
-        <div class="copy-list" id="copyList"></div>
-        <div class="copy-form">
-          <input id="copyNewName" placeholder="New copy name">
-          <input id="copyJdTitle" placeholder="JD title (optional)">
-          <input id="copyJdCompany" placeholder="Company (optional)">
-          <button id="btnCopyCreate" type="button">Create copy</button>
-          <button id="btnCopyToMain" type="button">Switch to main template</button>
+    <!-- GATE VIEW -->
+    <div id="view-gate" class="view active">
+      <div class="gate" id="gate">
+        <div class="gate-card">
+          <div class="gate-lock">&#128274;</div>
+          <h1>Restricted Area</h1>
+          <p>This page is encrypted. Enter the passphrase to view and edit the resume.</p>
+          <form class="gate-form" id="gateForm">
+            <input type="password" id="passphrase" placeholder="Passphrase" autocomplete="off" required>
+            <div class="gate-error" id="gateError">Incorrect passphrase. Try again.</div>
+            <button type="submit">Unlock</button>
+          </form>
+          <div class="gate-hint">Only the passphrase holder can access this. <a href="index.html">Back to portfolio</a></div>
         </div>
       </div>
     </div>
 
-    <iframe id="resumeFrame" title="Resume"></iframe>
-    <iframe id="exportFrame" title="Export" hidden></iframe>
+    <!-- DASHBOARD VIEW -->
+    <div id="view-dashboard" class="view hidden">
+      <div class="studio-header">
+        <h1>Resume Studio</h1>
+        <div class="studio-actions">
+          <button id="btnNewCopy" type="button">+ New Copy</button>
+          <button id="btnDashboardAssets" type="button">Assets</button>
+          <button id="btnDashboardLock" type="button">Lock</button>
+        </div>
+      </div>
+      <div class="dashboard-grid" id="dashboardGrid"></div>
+      <div class="dashboard-empty" id="dashboardEmpty" style="display:none">
+        <p>No copies yet. Create your first JD-tailored resume.</p>
+      </div>
+    </div>
+
+    <!-- EDITOR VIEW -->
+    <div id="view-editor" class="view hidden">
+      <div class="editor-header">
+        <button id="btnEditorBack" type="button">← Dashboard</button>
+        <span id="editorTitle">Resume Editor</span>
+        <div class="editor-right">
+          <button id="btnEditorLock" type="button">Lock</button>
+          <button id="btnEditorAssets" type="button">Assets</button>
+        </div>
+      </div>
+      <div class="editor-split">
+        <aside class="section-nav" id="sectionNav">
+          <h3>Sections</h3>
+          <ul class="section-list" id="sectionList"></ul>
+        </aside>
+        <main class="preview-pane">
+          <div class="resume-toolbar" id="resumeToolbar">
+            <div class="tb-left">
+              <button id="btnSave" class="primary" type="button">Save version</button>
+              <button id="btnHistory" type="button">History</button>
+              <button id="btnSig" type="button">Upload signature</button>
+              <button id="btnExport" type="button">Export HTML</button>
+              <button id="btnRevert" type="button">Revert to original</button>
+              <button id="btnCopies" type="button">Copies</button>
+              <button id="btnEditorLockSmall" type="button">Lock session</button>
+            </div>
+            <div class="tb-right">
+              <span class="tb-status" id="resumeStatus">Ready</span>
+              <button id="btnPrint" type="button">Print / Save as PDF</button>
+            </div>
+
+            <input type="file" id="sigInput" accept="image/*" hidden>
+
+            <div class="history-panel" id="historyPanel">
+              <div class="hist-head">
+                <b>Version history</b>
+                <span>saved in this browser</span>
+              </div>
+              <div class="hist-list" id="historyList"></div>
+            </div>
+
+            <div class="copy-manager" id="copyManager">
+              <div class="copy-head">
+                <b>Resume copies</b>
+                <span id="copyCount">0 saved</span>
+              </div>
+              <div class="copy-list" id="copyList"></div>
+              <div class="copy-form">
+                <input id="copyNewName" placeholder="New copy name">
+                <input id="copyJdTitle" placeholder="JD title (optional)">
+                <input id="copyJdCompany" placeholder="Company (optional)">
+                <button id="btnCopyCreate" type="button">Create copy</button>
+                <button id="btnCopyToMain" type="button">Switch to main template</button>
+              </div>
+            </div>
+          </div>
+          <iframe id="resumeFrame" title="Resume"></iframe>
+          <iframe id="exportFrame" title="Export" hidden></iframe>
+        </main>
+      </div>
+    </div>
+
+    <!-- ASSETS VIEW -->
+    <div id="view-assets" class="view hidden">
+      <div class="studio-header">
+        <button id="btnAssetsBack" type="button">← Dashboard</button>
+        <h1>Asset Library</h1>
+      </div>
+      <div class="assets-grid">
+        <div class="asset-card">
+          <h3>Passport Photo</h3>
+          <div class="asset-preview" id="photoPreview" role="img" aria-label="Passport photo">
+            <div class="empty">No photo uploaded</div>
+            <img id="photoPreviewImg" alt="Passport photo">
+          </div>
+          <input type="file" id="photoUpload" accept="image/*">
+          <div class="asset-actions">
+            <button id="btnSetPhoto" type="button" class="primary">Set on Current Copy</button>
+          </div>
+        </div>
+        <div class="asset-card">
+          <h3>Signature</h3>
+          <div class="asset-preview" id="signaturePreview" role="img" aria-label="Signature">
+            <div class="empty">No signature uploaded</div>
+            <img id="signaturePreviewImg" alt="Signature">
+          </div>
+          <input type="file" id="signatureUpload" accept="image/*">
+          <div class="asset-actions">
+            <button id="btnSetSignature" type="button" class="primary">Set on Current Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </main>
 

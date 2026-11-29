@@ -5,7 +5,6 @@
   var input = document.getElementById('passphrase');
   var error = document.getElementById('gateError');
   var gate = document.getElementById('gate');
-  var wrap = document.getElementById('resumeWrap');
   var frame = document.getElementById('resumeFrame');
 
   var toolbar = document.getElementById('resumeToolbar');
@@ -14,7 +13,6 @@
   var historyList = document.getElementById('historyList');
   var copyManager = document.getElementById('copyManager');
   var sigInput = document.getElementById('sigInput');
-  var btnLock = document.getElementById('btnLock');
 
   var MAIN_KEY = 'jeffin.resume.main';
   var COPY_PREFIX = 'jeffin.resume.copy:';
@@ -201,12 +199,16 @@
     if (!name) {
       setCurrentCopy(null);
       render(originalHtml);
+      showView('editor');
+      document.getElementById('editorTitle').textContent = 'Main Template';
       setStatus('Editing main template');
     } else {
       var copy = getCopy(name);
       if (!copy) return;
       setCurrentCopy(name);
       render(copy.html);
+      showView('editor');
+      document.getElementById('editorTitle').textContent = name;
       setStatus('Using copy · ' + name);
     }
     renderCopyManager();
@@ -249,6 +251,170 @@
     renderCopyManager();
     renderHistory();
     setStatus('Renamed copy');
+  }
+
+  /* ---------- studio views ---------- */
+
+  var currentView = null;
+
+  function showView(name) {
+    if (currentView === name) return;
+    var views = document.querySelectorAll('#app > .view');
+    views.forEach(function (v) { v.classList.remove('active'); v.classList.add('hidden'); });
+    var target = document.getElementById('view-' + name);
+    if (target) {
+      target.classList.remove('hidden');
+      target.classList.add('active');
+      currentView = name;
+    }
+    if (name === 'dashboard') renderDashboard();
+    if (name === 'editor') renderSectionNavigator();
+    if (name === 'assets') renderAssets();
+  }
+
+  function renderDashboard() {
+    var grid = document.getElementById('dashboardGrid');
+    var empty = document.getElementById('dashboardEmpty');
+    var names = listCopyNames();
+    grid.innerHTML = '';
+    if (!names.length) {
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    names.forEach(function (name) {
+      var copy = getCopy(name) || {};
+      var card = document.createElement('div');
+      card.className = 'copy-card';
+
+      var title = document.createElement('h3');
+      title.textContent = name;
+      card.appendChild(title);
+
+      var metaParts = [];
+      if (copy.jdTitle) metaParts.push(copy.jdTitle);
+      if (copy.jdCompany) metaParts.push(copy.jdCompany);
+      if (metaParts.length) {
+        var meta = document.createElement('p');
+        meta.className = 'copy-meta';
+        meta.textContent = metaParts.join(' · ');
+        card.appendChild(meta);
+      }
+
+      var updated = document.createElement('p');
+      updated.className = 'copy-meta';
+      updated.textContent = 'Updated ' + timeLabel(copy.updatedAt || copy.createdAt || 0);
+      card.appendChild(updated);
+
+      var actions = document.createElement('div');
+      actions.className = 'copy-actions';
+
+      var open = document.createElement('button');
+      open.className = 'primary';
+      open.textContent = 'Open';
+      open.addEventListener('click', function () {
+        switchCopy(name);
+        showView('editor');
+        document.getElementById('editorTitle').textContent = name;
+      });
+      actions.appendChild(open);
+
+      var del = document.createElement('button');
+      del.className = 'danger';
+      del.textContent = 'Delete';
+      del.addEventListener('click', function () {
+        if (!window.confirm('Delete copy "' + name + '"? This cannot be undone.')) return;
+        deleteCopy(name);
+        if (getCurrentCopy() === name) setCurrentCopy(null);
+        renderDashboard();
+      });
+      actions.appendChild(del);
+
+      card.appendChild(actions);
+      grid.appendChild(card);
+    });
+  }
+
+  function renderSectionNavigator() {
+    var list = document.getElementById('sectionList');
+    if (!list) return;
+    list.innerHTML = '';
+    var doc = document.getElementById('resumeFrame').contentDocument;
+    if (!doc) return;
+    var heads = doc.querySelectorAll('td.sec-head');
+    heads.forEach(function (head) {
+      var item = document.createElement('li');
+      item.textContent = head.textContent.trim();
+      item.addEventListener('click', function () {
+        var id = head.textContent.trim().toLowerCase().replace(/\s+/g, '-');
+        var el = doc.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        list.querySelectorAll('li').forEach(function (l) { l.classList.remove('active'); });
+        item.classList.add('active');
+      });
+      list.appendChild(item);
+    });
+  }
+
+  /* ---------- assets (IndexedDB) ---------- */
+
+  var ASSET_DB_NAME = 'ResumeStudio';
+  var ASSET_STORE = 'assets';
+  var assetDb = null;
+
+  function openAssetDb() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(ASSET_DB_NAME, 1);
+      req.onupgradeneeded = function (e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains(ASSET_STORE)) {
+          db.createObjectStore(ASSET_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = function (e) { assetDb = e.target.result; resolve(assetDb); };
+      req.onerror = function (e) { reject(e.target.error); };
+    });
+  }
+
+  function assetGet(id) {
+    return new Promise(function (resolve, reject) {
+      if (!assetDb) return resolve(null);
+      var tx = assetDb.transaction([ASSET_STORE], 'readonly');
+      var store = tx.objectStore(ASSET_STORE);
+      var req = store.get(id);
+      req.onsuccess = function () { resolve(req.result ? req.result.data : null); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  function assetPut(id, dataUrl) {
+    return new Promise(function (resolve, reject) {
+      if (!assetDb) return resolve(false);
+      var tx = assetDb.transaction([ASSET_STORE], 'readwrite');
+      var store = tx.objectStore(ASSET_STORE);
+      var req = store.put({ id: id, data: dataUrl });
+      req.onsuccess = function () { resolve(true); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  async function renderAssets() {
+    await openAssetDb();
+    ['photo', 'signature'].forEach(function (kind) {
+      var preview = document.getElementById(kind + 'Preview');
+      var img = document.getElementById(kind + 'PreviewImg');
+      var empty = preview.querySelector('.empty');
+      assetGet(kind).then(function (dataUrl) {
+        if (dataUrl) {
+          img.src = dataUrl;
+          preview.classList.add('has-img');
+          preview.classList.remove('empty');
+        } else {
+          preview.classList.remove('has-img');
+          preview.classList.add('empty');
+        }
+      });
+    });
   }
 
   /* ---------- export ---------- */
@@ -597,17 +763,99 @@
   document.getElementById('btnCopyToMain').addEventListener('click', function () {
     switchCopy(null);
   });
-  btnLock.addEventListener('click', function () {
+
+  function endSession() {
     if (!window.confirm('End this resume session? You will need the passphrase again to re-enter.')) return;
     clearSession();
     render(originalHtml);
     gate.style.display = 'block';
-    wrap.style.display = 'none';
     toolbar.classList.remove('open');
     historyPanel.classList.remove('open');
     copyManager.classList.remove('open');
+    showView('gate');
     setStatus('Session ended');
+  }
+
+  [document.getElementById('btnDashboardLock'), document.getElementById('btnEditorLock'), document.getElementById('btnEditorLockSmall')].forEach(function (btn) {
+    if (btn) btn.addEventListener('click', endSession);
   });
+
+  document.getElementById('btnNewCopy').addEventListener('click', function () {
+    showView('editor');
+    document.getElementById('editorTitle').textContent = 'New Copy';
+    document.getElementById('copyManager').classList.add('open');
+    document.getElementById('copyNewName').focus();
+  });
+
+  document.getElementById('btnDashboardAssets').addEventListener('click', function () { showView('assets'); });
+  document.getElementById('btnEditorAssets').addEventListener('click', function () { showView('assets'); });
+  document.getElementById('btnEditorBack').addEventListener('click', function () { showView('dashboard'); });
+  document.getElementById('btnAssetsBack').addEventListener('click', function () { showView('dashboard'); });
+
+  // Asset uploads
+  document.getElementById('photoUpload').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var preview = document.getElementById('photoPreview');
+      var img = document.getElementById('photoPreviewImg');
+      img.src = e.target.result;
+      preview.classList.add('has-img');
+      preview.classList.remove('empty');
+      assetPut('photo', e.target.result);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('signatureUpload').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var preview = document.getElementById('signaturePreview');
+      var img = document.getElementById('signaturePreviewImg');
+      img.src = e.target.result;
+      preview.classList.add('has-img');
+      preview.classList.remove('empty');
+      assetPut('signature', e.target.result);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('btnSetPhoto').addEventListener('click', function () {
+    assetGet('photo').then(function (dataUrl) {
+      if (!dataUrl) return;
+      var doc = document.getElementById('resumeFrame').contentDocument;
+      var box = doc && doc.getElementById('photoBox');
+      var img = doc && doc.getElementById('photoImg');
+      if (box && img) {
+        img.src = dataUrl;
+        box.classList.add('has-photo');
+        saveCurrent();
+        setStatus('Passport photo set on current copy');
+      }
+    });
+  });
+
+  document.getElementById('btnSetSignature').addEventListener('click', function () {
+    assetGet('signature').then(function (dataUrl) {
+      if (!dataUrl) return;
+      var doc = document.getElementById('resumeFrame').contentDocument;
+      var slot = doc && doc.getElementById('signature-slot');
+      if (slot) {
+        slot.classList.remove('empty');
+        slot.innerHTML = '';
+        var simg = doc.createElement('img');
+        simg.src = dataUrl;
+        simg.alt = 'Signature';
+        slot.appendChild(simg);
+        saveCurrent();
+        setStatus('Signature set on current copy');
+      }
+    });
+  });
+
   sigInput.addEventListener('change', function () {
     if (this.files && this.files[0]) addSignature(this.files[0]);
     this.value = '';
@@ -671,8 +919,8 @@
       render(html);
 
       gate.style.display = 'none';
-      wrap.style.display = 'block';
       toolbar.classList.add('open');
+      showView('dashboard');
 
       if (!getVersions().length) {
         var base = (name && getCopy(name)) ? getCopy(name).html : originalHtml;
@@ -696,8 +944,8 @@
     originalHtml = session.html;
     render(originalHtml);
     gate.style.display = 'none';
-    wrap.style.display = 'block';
     toolbar.classList.add('open');
+    showView('dashboard');
     if (!getMain()) setMain(originalHtml);
     if (!getVersions().length) {
       setVersions([{ ts: Date.now(), note: 'Original (decrypted)', html: originalHtml }]);
@@ -706,7 +954,6 @@
     setStatus('Session restored');
   } else {
     gate.style.display = 'block';
-    wrap.style.display = 'none';
     input.focus();
   }
 
