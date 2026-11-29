@@ -65,6 +65,30 @@
     box-shadow:0 18px 50px rgba(0,0,0,.5); padding:12px;
   }
   .history-panel.open{ display:block; }
+  .copy-manager{
+    display:none; position:absolute; top:calc(100% - 4px); left:12px; z-index:20;
+    width:min(460px, 92vw); max-height:420px; overflow:auto;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 18px 50px rgba(0,0,0,.5); padding:12px;
+  }
+  .copy-manager.open{ display:block; }
+  .copy-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:10px; }
+  .copy-head b{ font-size:13.5px; }
+  .copy-head span{ font-size:11px; color:var(--muted); }
+  .copy-empty{ font-size:12.5px; color:var(--muted); padding:8px 0; text-align:center; }
+  .copy-row{ display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); }
+  .copy-row:first-child{ border-top:none; }
+  .copy-main{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; }
+  .copy-main b{ font-size:13px; font-weight:600; }
+  .copy-main span{ font-size:11px; color:var(--muted); }
+  .copy-active{ color:var(--accent); font-weight:600; }
+  .copy-actions{ display:flex; gap:6px; flex-shrink:0; }
+  .copy-actions button{ padding:5px 9px; font-size:12px; border:1px solid var(--line); background:var(--bg-2); color:var(--ink); border-radius:6px; cursor:pointer; }
+  .copy-actions button:hover{ border-color:var(--blue); }
+  .copy-actions button.danger{ color:#ff7b7b; border-color:#ff7b7b; }
+  .copy-actions button.danger:hover{ background:#ff7b7b; color:#fff; }
+  .copy-form{ margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .copy-form input{ padding:7px 10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:13px; flex:1 1 140px; min-width:110px; }
   .hist-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:8px; }
   .hist-head b{ font-size:13.5px; }
   .hist-head span{ font-size:11px; color:var(--muted); }
@@ -115,6 +139,7 @@
         <button id="btnSig" type="button">Upload signature</button>
         <button id="btnExport" type="button">Export HTML</button>
         <button id="btnRevert" type="button">Revert to original</button>
+        <button id="btnCopies" type="button">Copies</button>
       </div>
       <div class="tb-right">
         <span class="tb-status" id="resumeStatus">Ready</span>
@@ -130,9 +155,25 @@
         </div>
         <div class="hist-list" id="historyList"></div>
       </div>
+
+      <div class="copy-manager" id="copyManager">
+        <div class="copy-head">
+          <b>Resume copies</b>
+          <span id="copyCount">0 saved</span>
+        </div>
+        <div class="copy-list" id="copyList"></div>
+        <div class="copy-form">
+          <input id="copyNewName" placeholder="New copy name">
+          <input id="copyJdTitle" placeholder="JD title (optional)">
+          <input id="copyJdCompany" placeholder="Company (optional)">
+          <button id="btnCopyCreate" type="button">Create copy</button>
+          <button id="btnCopyToMain" type="button">Switch to main template</button>
+        </div>
+      </div>
     </div>
 
     <iframe id="resumeFrame" title="Resume"></iframe>
+    <iframe id="exportFrame" title="Export" hidden></iframe>
   </div>
 </main>
 

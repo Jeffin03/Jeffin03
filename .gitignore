@@ -3,3 +3,6 @@ resume-src/
 
 # Local passphrase files.
 .passphrase
+
+# Job application material (personal data — never publish).
+applications/

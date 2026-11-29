@@ -12,11 +12,255 @@
   var statusEl = document.getElementById('resumeStatus');
   var historyPanel = document.getElementById('historyPanel');
   var historyList = document.getElementById('historyList');
+  var copyManager = document.getElementById('copyManager');
   var sigInput = document.getElementById('sigInput');
 
-  var CUR_KEY = 'jeffin.resume.current';
-  var VER_KEY = 'jeffin.resume.versions';
+  var MAIN_KEY = 'jeffin.resume.main';
+  var COPY_PREFIX = 'jeffin.resume.copy:';
+  var COPY_CURRENT = 'jeffin.resume.copy.current';
+  var COPY_VER_PREFIX = 'jeffin.resume.copy.versions:';
   var MAX_VERSIONS = 25;
+
+  function copyKey(name) { return COPY_PREFIX + name; }
+  function copyVerKey(name) { return COPY_VER_PREFIX + name; }
+
+  function listCopyNames() {
+    var names = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(COPY_PREFIX) === 0) names.push(k.slice(COPY_PREFIX.length));
+      }
+    } catch (e) {}
+    return names;
+  }
+
+  function getMain() {
+    try { return localStorage.getItem(MAIN_KEY); } catch (e) { return null; }
+  }
+  function setMain(html) {
+    try { localStorage.setItem(MAIN_KEY, html); return true; } catch (e) { return false; }
+  }
+
+  function getCopy(name) {
+    try { return JSON.parse(localStorage.getItem(copyKey(name)) || 'null'); } catch (e) { return null; }
+  }
+  function saveCopy(name, data) {
+    try {
+      localStorage.setItem(copyKey(name), JSON.stringify(data));
+      return true;
+    } catch (e) {
+      setStatus('Storage full — export to keep your edits');
+      return false;
+    }
+  }
+  function deleteCopy(name) {
+    try { localStorage.removeItem(copyKey(name)); } catch (e) {}
+    try { localStorage.removeItem(copyVerKey(name)); } catch (e) {}
+  }
+
+  function getCurrentCopy() {
+    try { return localStorage.getItem(COPY_CURRENT); } catch (e) { return null; }
+  }
+  function setCurrentCopy(name) {
+    try { localStorage.setItem(COPY_CURRENT, name); return true; } catch (e) { return false; }
+  }
+
+  function getCopyVersions(name) {
+    try { return JSON.parse(localStorage.getItem(copyVerKey(name)) || '[]'); } catch (e) { return []; }
+  }
+  function setCopyVersions(name, list) {
+    try { localStorage.setItem(copyVerKey(name), JSON.stringify(list)); return true; } catch (e) { return false; }
+  }
+
+  function snapshotCopy(name, note) {
+    var copy = getCopy(name);
+    if (!copy) return;
+    var list = getCopyVersions(name);
+    list.unshift({ ts: Date.now(), note: note || 'Manual save', html: copy.html });
+    if (list.length > MAX_VERSIONS) list = list.slice(0, MAX_VERSIONS);
+    setCopyVersions(name, list);
+  }
+
+  /* ---------- copy manager ---------- */
+
+  function renderCopyManager() {
+    var listEl = document.getElementById('copyList');
+    var countEl = document.getElementById('copyCount');
+    var current = getCurrentCopy();
+    var names = listCopyNames();
+    countEl.textContent = names.length + ' saved';
+    listEl.innerHTML = '';
+    if (!names.length) {
+      listEl.innerHTML = '<div class="copy-empty">No JD-tailored copies yet. Create one from the current resume.</div>';
+      return;
+    }
+    names.forEach(function (name) {
+      var copy = getCopy(name) || {};
+      var isCurrent = name === current;
+
+      var row = document.createElement('div');
+      row.className = 'copy-row';
+
+      var main = document.createElement('div');
+      main.className = 'copy-main';
+      var title = document.createElement('b');
+      title.textContent = name;
+      if (isCurrent) title.classList.add('copy-active');
+      var meta = document.createElement('span');
+      var parts = [];
+      if (copy.jdTitle) parts.push(copy.jdTitle);
+      if (copy.jdCompany) parts.push(copy.jdCompany);
+      var updated = document.createElement('span');
+      updated.textContent = 'updated ' + timeLabel(copy.updatedAt || copy.createdAt || 0);
+      meta.textContent = (parts.length ? parts.join(' · ') : 'no JD info') + ' — ' + updated.textContent;
+      main.appendChild(title);
+      main.appendChild(meta);
+      row.appendChild(main);
+
+      var actions = document.createElement('div');
+      actions.className = 'copy-actions';
+
+      var use = document.createElement('button');
+      use.textContent = isCurrent ? 'Active' : 'Use';
+      use.disabled = isCurrent;
+      use.addEventListener('click', function () { switchCopy(name); });
+      actions.appendChild(use);
+
+      var rename = document.createElement('button');
+      rename.textContent = 'Rename';
+      rename.addEventListener('click', function () {
+        var n = prompt('Rename copy "' + name + '" to:', name);
+        if (n && n.trim() && n.trim() !== name) renameCopy(name, n.trim());
+      });
+      actions.appendChild(rename);
+
+      var del = document.createElement('button');
+      del.className = 'danger';
+      del.textContent = 'Delete';
+      del.addEventListener('click', function () {
+        if (!window.confirm('Delete copy "' + name + '"? This cannot be undone.')) return;
+        deleteCopy(name);
+        if (current === name) setCurrentCopy(null);
+        renderCopyManager();
+        renderHistory();
+        setStatus('Copy deleted');
+      });
+      actions.appendChild(del);
+
+      var expHtml = document.createElement('button');
+      expHtml.textContent = 'Export HTML';
+      expHtml.addEventListener('click', function () { exportHtmlForCopy(name); });
+      actions.appendChild(expHtml);
+
+      var expPdf = document.createElement('button');
+      expPdf.textContent = 'Export PDF';
+      expPdf.addEventListener('click', function () { exportPdfForCopy(name); });
+      actions.appendChild(expPdf);
+
+      row.appendChild(actions);
+      listEl.appendChild(row);
+    });
+  }
+
+  function switchCopy(name) {
+    if (!name) {
+      setCurrentCopy(null);
+      render(originalHtml);
+      setStatus('Editing main template');
+    } else {
+      var copy = getCopy(name);
+      if (!copy) return;
+      setCurrentCopy(name);
+      render(copy.html);
+      setStatus('Using copy · ' + name);
+    }
+    renderCopyManager();
+    renderHistory();
+  }
+
+  function createCopy(name) {
+    if (!name || !name.trim()) return;
+    name = name.trim();
+    if (getCopy(name)) { setStatus('A copy named "' + name + '" already exists.'); return; }
+    var html = cleanHtml();
+    var copy = {
+      name: name,
+      jdTitle: (document.getElementById('copyJdTitle') && document.getElementById('copyJdTitle').value.trim()) || null,
+      jdCompany: (document.getElementById('copyJdCompany') && document.getElementById('copyJdCompany').value.trim()) || null,
+      html: html,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    saveCopy(name, copy);
+    setCurrentCopy(name);
+    var nameInput = document.getElementById('copyNewName');
+    var jdTitleInput = document.getElementById('copyJdTitle');
+    var jdCompanyInput = document.getElementById('copyJdCompany');
+    if (nameInput) nameInput.value = '';
+    if (jdTitleInput) jdTitleInput.value = '';
+    if (jdCompanyInput) jdCompanyInput.value = '';
+    renderCopyManager();
+    renderHistory();
+    setStatus('Created copy · ' + name);
+  }
+
+  function renameCopy(oldName, newName) {
+    var copy = getCopy(oldName);
+    if (!copy) return;
+    copy.name = newName;
+    saveCopy(newName, copy);
+    deleteCopy(oldName);
+    if (getCurrentCopy() === oldName) setCurrentCopy(newName);
+    renderCopyManager();
+    renderHistory();
+    setStatus('Renamed copy');
+  }
+
+  /* ---------- export ---------- */
+
+  function sanitizeFilename(name) {
+    return String(name || 'resume').replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'resume';
+  }
+
+  function copyFilename(name, ext) {
+    var copy = getCopy(name);
+    var base = 'Jeffin_Issac_Resume';
+    var parts = [];
+    if (copy && copy.jdCompany) parts.push(sanitizeFilename(copy.jdCompany));
+    if (copy && copy.jdTitle) parts.push(sanitizeFilename(copy.jdTitle));
+    if (!parts.length) parts.push(sanitizeFilename(name));
+    return base + (parts.length ? '_' + parts.join('_') : '') + '.' + ext;
+  }
+
+  function exportHtmlForCopy(name) {
+    var copy = getCopy(name);
+    if (!copy) return;
+    var blob = new Blob([copy.html], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = copyFilename(name, 'html');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setStatus('Exported ' + copyFilename(name, 'html'), true);
+  }
+
+  function exportPdfForCopy(name) {
+    var copy = getCopy(name);
+    if (!copy) return;
+    var ef = document.getElementById('exportFrame');
+    ef.onload = function () {
+      try {
+        ef.contentWindow.focus();
+        ef.contentWindow.print();
+      } catch (e) { /* ignore */ }
+    };
+    ef.srcdoc = copy.html;
+    setStatus('Print dialog opened · save as PDF', true);
+  }
 
   var passphrase = '';
   var originalHtml = '';
@@ -109,7 +353,17 @@
   /* ---------- persistence ---------- */
 
   function saveCurrent() {
-    if (!safeSet(CUR_KEY, cleanHtml())) return;
+    var name = getCurrentCopy();
+    var html = cleanHtml();
+    if (name) {
+      var copy = getCopy(name) || {};
+      copy.html = html;
+      copy.updatedAt = Date.now();
+      if (!copy.createdAt) copy.createdAt = Date.now();
+      if (!saveCopy(name, copy)) return;
+    } else {
+      if (!setMain(html)) return;
+    }
     setStatus('All changes saved · ' + new Date().toLocaleTimeString(), true);
   }
 
@@ -122,19 +376,32 @@
   }
 
   function getVersions() {
-    try { return JSON.parse(localStorage.getItem(VER_KEY) || '[]'); }
-    catch (e) { return []; }
+    var name = getCurrentCopy() || '__main__';
+    return getCopyVersions(name);
   }
 
   function setVersions(list) {
-    safeSet(VER_KEY, JSON.stringify(list));
+    var name = getCurrentCopy() || '__main__';
+    setCopyVersions(name, list);
   }
 
   function snapshot(note) {
-    var list = getVersions();
-    list.unshift({ ts: Date.now(), note: note || 'Manual save', html: cleanHtml() });
-    if (list.length > MAX_VERSIONS) list = list.slice(0, MAX_VERSIONS);
-    setVersions(list);
+    var name = getCurrentCopy();
+    var html = cleanHtml();
+    if (name) {
+      var copy = getCopy(name) || {};
+      copy.html = html;
+      copy.updatedAt = Date.now();
+      if (!copy.createdAt) copy.createdAt = Date.now();
+      saveCopy(name, copy);
+      snapshotCopy(name, note || 'Manual save');
+    } else {
+      if (!setMain(html)) return;
+      var list = getCopyVersions('__main__');
+      list.unshift({ ts: Date.now(), note: note || 'Manual save', html: html });
+      if (list.length > MAX_VERSIONS) list = list.slice(0, MAX_VERSIONS);
+      setCopyVersions('__main__', list);
+    }
     renderHistory();
     setStatus('Version saved · ' + new Date().toLocaleTimeString(), true);
   }
@@ -187,8 +454,18 @@
     var item = list[index];
     if (!item) return;
     if (!window.confirm('Restore version from ' + timeLabel(item.ts) + '?\nYour current edits will be replaced.')) return;
-    if (!safeSet(CUR_KEY, item.html)) return;
-    render(item.html);
+    var name = getCurrentCopy();
+    var html = item.html;
+    if (name) {
+      var copy = getCopy(name) || {};
+      copy.html = html;
+      copy.updatedAt = Date.now();
+      if (!copy.createdAt) copy.createdAt = Date.now();
+      if (!saveCopy(name, copy)) return;
+    } else {
+      if (!setMain(html)) return;
+    }
+    render(html);
     setStatus('Restored · ' + timeLabel(item.ts));
     historyPanel.classList.remove('open');
   }
@@ -242,23 +519,25 @@
   /* ---------- export ---------- */
 
   function exportHtml() {
-    var blob = new Blob([cleanHtml()], { type: 'text/html' });
+    var name = getCurrentCopy();
+    var html = cleanHtml();
+    var blob = new Blob([html], { type: 'text/html' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'Jeffin-Issac-Resume.html';
+    a.download = name ? copyFilename(name, 'html') : 'Jeffin-Issac-Resume.html';
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    setStatus('Exported HTML file', true);
+    setStatus('Exported ' + a.download, true);
   }
 
   function revertOriginal() {
     if (!window.confirm('Discard all edits and reload the original resume?')) return;
     snapshot('Before revert');
-    localStorage.removeItem(CUR_KEY);
     render(originalHtml);
+    saveCurrent();
     setStatus('Reverted to original');
   }
 
@@ -273,16 +552,33 @@
   document.getElementById('btnExport').addEventListener('click', exportHtml);
   document.getElementById('btnRevert').addEventListener('click', revertOriginal);
   document.getElementById('btnPrint').addEventListener('click', printResume);
+  document.getElementById('btnCopies').addEventListener('click', function () {
+    renderCopyManager();
+    copyManager.classList.toggle('open');
+    historyPanel.classList.remove('open');
+  });
+  document.getElementById('btnCopyCreate').addEventListener('click', function () {
+    createCopy(document.getElementById('copyNewName').value);
+  });
+  document.getElementById('btnCopyToMain').addEventListener('click', function () {
+    switchCopy(null);
+  });
   sigInput.addEventListener('change', function () {
     if (this.files && this.files[0]) addSignature(this.files[0]);
     this.value = '';
   });
 
   document.addEventListener('click', function (e) {
-    if (!historyPanel.classList.contains('open')) return;
-    if (historyPanel.contains(e.target)) return;
-    if (document.getElementById('btnHistory').contains(e.target)) return;
-    historyPanel.classList.remove('open');
+    if (historyPanel.classList.contains('open')) {
+      if (historyPanel.contains(e.target)) return;
+      if (document.getElementById('btnHistory').contains(e.target)) return;
+      historyPanel.classList.remove('open');
+    }
+    if (copyManager.classList.contains('open')) {
+      if (copyManager.contains(e.target)) return;
+      if (document.getElementById('btnCopies').contains(e.target)) return;
+      copyManager.classList.remove('open');
+    }
   });
 
   function printResume() {
@@ -312,20 +608,29 @@
       passphrase = entered;
       originalHtml = await decrypt(payload, passphrase);
 
-      var saved = null;
-      try { saved = localStorage.getItem(CUR_KEY); } catch (err) { saved = null; }
+      // Seed the main template store on first unlock.
+      if (!getMain()) setMain(originalHtml);
 
-      render(saved || originalHtml);
+      var name = getCurrentCopy();
+      var html = null;
+      if (name) {
+        var copy = getCopy(name);
+        if (copy) html = copy.html;
+      }
+      if (!html) html = originalHtml;
+
+      render(html);
 
       gate.style.display = 'none';
       wrap.style.display = 'block';
       toolbar.classList.add('open');
 
       if (!getVersions().length) {
-        setVersions([{ ts: Date.now(), note: 'Original (decrypted)', html: originalHtml }]);
+        var base = (name && getCopy(name)) ? getCopy(name).html : originalHtml;
+        setVersions([{ ts: Date.now(), note: 'Original (decrypted)', html: base }]);
       }
       renderHistory();
-      setStatus(saved ? 'Loaded your saved edits' : 'Showing original resume');
+      setStatus(html === originalHtml ? 'Showing original resume' : 'Loaded your saved edits');
     } catch (err) {
       error.textContent = 'Incorrect passphrase. Try again.';
       error.style.display = 'block';
